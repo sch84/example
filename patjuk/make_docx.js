@@ -23,7 +23,7 @@ const scenes = [
     "[softly] 그러던 어느 날이었어요.",
     "[whispers, a little mysterious] 할머니가 밭을 매고 있는데, 숲속에서... 바스락... 바스락... 소리가 났어요.",
     "[softly] 커다란 호랑이 한 마리가, 어슬렁어슬렁 걸어 나왔지요.",
-    "[low playful growl] \"어흥, 할멈. [playfully gruff] 배가 고프니 할멈을 잡아먹어야겠다.\" [long pause]",
+    "[low playful growl] \"어흥, 할멈. [short pause] [playfully gruff] 배가 고프니 할멈을 잡아먹어야겠다.\" [long pause]",
   ],
   // 4. 할머니의 약속
   [
@@ -121,10 +121,28 @@ const scenes = [
   ],
 ];
 
+// 문장이 붙어 읽히지 않도록 쉼 태그 자동 삽입
+// - 긴 문장(태그 제외 25자 이상)의 쉼표 뒤: [short pause]
+// - 한 줄 안에서 문장이 끝나고 다음 말이 이어질 때: [short pause]
+// - 각 줄(문단) 끝: [pause] (이미 [long pause]/[pause]로 끝나면 생략)
+function addPauses(line, isLast) {
+  const plain = line.replace(/\[[^\]]*\]/g, "").trim();
+  // 태그([...]) 바깥의 글자에만 적용
+  let out = line.split(/(\[[^\]]*\])/).map(seg => {
+    if (seg.startsWith("[")) return seg;
+    if (plain.length >= 25) seg = seg.replace(/, (?=\S)/g, ", [short pause] ");
+    return seg.replace(/([.?!]"?) (?=\S)/g, "$1 [short pause] ");
+  }).join("");
+  if (!isLast && !/\[(long )?pause\]$/.test(out)) out += " [pause]";
+  return out;
+}
+
 const font = "맑은 고딕";
 const children = [];
 scenes.forEach((lines, i) => {
-  lines.forEach((line, j) => {
+  lines.forEach((raw, j) => {
+    const line = addPauses(raw, i === scenes.length - 1 && j === lines.length - 1);
+    if (process.env.PRINT) console.log(line);
     children.push(new Paragraph({
       spacing: { after: 120, line: 360, before: (j === 0 && i > 0) ? 360 : 0 },
       children: [new TextRun({ text: line, font, size: 24 })],
